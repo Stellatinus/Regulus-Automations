@@ -1,0 +1,9 @@
+# The automations
+
+Every directory under `automations/` is an automation, and every automation is listed here, **drafts included** (a draft is a directory with no tag: it is in no index). `scripts/check-automation-list.sh` fails CI when a directory is missing from this table or the table names one that does not exist.
+
+| Automation | What it is | State | Label |
+|---|---|---|---|
+| [app-auto-update](app-auto-update/README.md) | Updates the apps an administrator chose, inside the maintenance window the administrator chose. Installed the first time automatic updates are turned on for an app (the administrator is told). Issue #2 | draft, `0.1.0-alpha.1`, manifest only, no tag; **no hub can run it** (the engine and the format are not designed) | `app-auto-update` |
+
+To add an automation: create `automations/<id>/` with `automation.yaml`, `README.md`, `CHANGELOG.md` and `decisions.md`, add its row here, and create its label and milestone (`scripts/setup-github.sh`).

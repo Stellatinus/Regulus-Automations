@@ -1,0 +1,7 @@
+# Packages and checksums written by scripts/package-automation.sh
+dist/
+# The tool, when built in place
+/autoctl
+/tools/autoctl/autoctl
+# What a automation's build leaves behind
+automations/*/bin/

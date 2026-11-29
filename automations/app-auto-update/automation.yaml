@@ -1,0 +1,34 @@
+# DRAFT, and the format is provisional: see tools/autoctl/manifest.go. Nothing
+# here is read by Regulus yet (Stellatinus/Regulus#476).
+id: app-auto-update
+version: 0.1.0-alpha.1
+title:
+  en: App auto-update
+  it: Aggiornamento automatico delle app
+description:
+  en: Updates the apps you chose, inside the maintenance window you chose.
+  it: Aggiorna le app che hai scelto, nella finestra di manutenzione che hai scelto.
+regulus: ">=0.5.0"
+parameters:
+  apps:
+    type: app-list
+    description:
+      en: The apps to update automatically.
+      it: Le app da aggiornare automaticamente.
+  window:
+    type: schedule
+    default: "0 4 * * 0"
+    description:
+      en: "When updates may be applied (default: Sundays at 04:00)."
+      it: "Quando si possono applicare gli aggiornamenti (predefinito: la domenica alle 04:00)."
+trigger:
+  schedule: "{{ param.window }}"
+actions:
+  - do: apps.update
+    with:
+      apps: "{{ param.apps }}"
+permissions:
+  - id: apps.update
+    description:
+      en: Update the apps you chose to a newer version of the catalog, and restore the old version if an app does not start.
+      it: Aggiornare le app che hai scelto a una versione più recente del catalogo, e ripristinare la vecchia se un'app non parte.
