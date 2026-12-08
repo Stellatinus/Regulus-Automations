@@ -46,9 +46,14 @@ type indexVersion struct {
 	Regulus     string       `json:"regulus"`
 	Parameters  []string     `json:"parameters"`
 	Permissions []permission `json:"permissions"`
-	Artifact    artifact     `json:"artifact"`
-	Yanked      bool         `json:"yanked"`
-	YankReason  string       `json:"yank_reason,omitempty"`
+	// Requires and Transfers are PROPOSED (Regulus-Automations#6): what the
+	// automation touches and needs, and what it moves, so the store can say so
+	// before an install. Always lists, never null.
+	Requires   []requirement `json:"requires"`
+	Transfers  []transfer    `json:"transfers"`
+	Artifact   artifact      `json:"artifact"`
+	Yanked     bool          `json:"yanked"`
+	YankReason string        `json:"yank_reason,omitempty"`
 }
 
 type artifact struct {
@@ -152,6 +157,14 @@ func buildIndex(o buildOptions) (index, error) {
 		if perms == nil {
 			perms = []permission{}
 		}
+		reqs := mf.Requires
+		if reqs == nil {
+			reqs = []requirement{}
+		}
+		moves := mf.Transfers
+		if moves == nil {
+			moves = []transfer{}
+		}
 		params := []string{}
 		for name := range mf.Parameters {
 			params = append(params, name)
@@ -159,7 +172,7 @@ func buildIndex(o buildOptions) (index, error) {
 		sort.Strings(params)
 		iv := indexVersion{
 			Version: verText, Channel: v.channel(), ReleasedAt: r.Published,
-			Regulus: mf.Regulus, Parameters: params, Permissions: perms, Artifact: *art,
+			Regulus: mf.Regulus, Parameters: params, Permissions: perms, Requires: reqs, Transfers: moves, Artifact: *art,
 		}
 		if reason, ok := o.yanked[id+" "+verText]; ok {
 			iv.Yanked, iv.YankReason = true, reason
