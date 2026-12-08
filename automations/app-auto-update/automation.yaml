@@ -1,5 +1,8 @@
 # DRAFT, and the format is provisional: see tools/autoctl/manifest.go. Nothing
-# here is read by Regulus yet (Stellatinus/Regulus#476).
+# here is read by Regulus yet (Stellatinus/Regulus#476). `requires` is a
+# PROPOSED key (Stellatinus/Regulus#803, Regulus-Automations#6): each chosen app
+# is touched, wherever it runs, and one that is stopped is started for the
+# update and put back as it was (keep-state).
 id: app-auto-update
 version: 0.1.0-alpha.1
 title:
@@ -21,6 +24,10 @@ parameters:
     description:
       en: "When updates may be applied (default: Sundays at 04:00)."
       it: "Quando si possono applicare gli aggiornamenti (predefinito: la domenica alle 04:00)."
+requires:
+  - kind: app
+    id: "{{ param.apps }}"
+    when-off: keep-state
 trigger:
   schedule: "{{ param.window }}"
 actions:
