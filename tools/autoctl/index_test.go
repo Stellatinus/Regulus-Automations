@@ -308,3 +308,38 @@ func TestRunCommands(t *testing.T) {
 		t.Fatalf("check-yanked = %d", code)
 	}
 }
+
+func TestIndexCarriesRequiresAndTransfers(t *testing.T) {
+	a := t.TempDir()
+	rel := fixture(t, a, "app-auto-update", "1.0.0")
+	// A package without the proposed keys lists empty arrays, never null.
+	ix, err := buildIndex(opts(a, rel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := json.Marshal(ix)
+	if !bytes.Contains(data, []byte(`"requires":[]`)) || !bytes.Contains(data, []byte(`"transfers":[]`)) {
+		t.Fatalf("empty requires and transfers must be lists: %s", data)
+	}
+	// One that has them carries them as the store will show them.
+	b := t.TempDir()
+	rel = fixture(t, b, "app-auto-update", "1.0.0")
+	file := filepath.Join(assetDir(b, rel.Tag), "app-auto-update_1.0.0_automation.yaml")
+	raw, _ := os.ReadFile(file)
+	withReq := strings.Replace(string(raw), "actions:\n", "requires:\n  - kind: app\n    id: \"{{ param.apps }}\"\n    when-off: keep-state\n  - kind: plugin\n    id: disks\nactions:\n", 1)
+	if err := os.WriteFile(file, []byte(withReq), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ix, err = buildIndex(opts(b, rel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := ix.Automations[0].Versions[0]
+	if len(v.Requires) != 2 || v.Requires[0].WhenOff != "keep-state" || v.Requires[1].Kind != "plugin" {
+		t.Fatalf("%+v", v.Requires)
+	}
+	data, _ = json.Marshal(v)
+	if !strings.Contains(string(data), `"when_off":"keep-state"`) {
+		t.Fatalf("the index spells the policy when_off: %s", data)
+	}
+}

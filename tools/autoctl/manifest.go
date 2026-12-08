@@ -13,6 +13,13 @@ package main
 // triggers, actions and permissions are NOT checked against a list: that list
 // is Regulus' to define. Change this file when the design is agreed; until
 // then an automation of this repository cannot be installed by any hub.
+//
+// PROPOSED KEYS (Stellatinus/Regulus-Automations#6, for Stellatinus/Regulus#803,
+// not agreed): `requires` says what the automation touches and needs (an app, a
+// container, a service or a plugin, and on which KIND of node), and what to do
+// when it is off; `transfers` says what it moves between two of those. The core
+// holds the logic; this file only checks that a package says it in a form the
+// store can show before an install. See docs/manifest.md.
 
 import (
 	"bytes"
@@ -50,8 +57,28 @@ type manifest struct {
 	Parameters  map[string]parameter `yaml:"parameters"`
 	Trigger     map[string]any       `yaml:"trigger"`
 	Condition   map[string]any       `yaml:"condition"`
+	Requires    []requirement        `yaml:"requires"`
+	Transfers   []transfer           `yaml:"transfers"`
 	Actions     []action             `yaml:"actions"`
 	Permissions []permission         `yaml:"permissions"`
+}
+
+// requirement is one thing the automation touches and needs. PROPOSED (see the
+// top of this file). On is a KIND of node, never an address: the core chooses
+// the node. WhenOff is what to do when the thing is stopped.
+type requirement struct {
+	Name    string `yaml:"name" json:"name,omitempty"`
+	Kind    string `yaml:"kind" json:"kind"`
+	ID      string `yaml:"id" json:"id"`
+	On      string `yaml:"on" json:"on,omitempty"`
+	WhenOff string `yaml:"when-off" json:"when_off,omitempty"`
+}
+
+// transfer is something moved between two named requirements. PROPOSED.
+type transfer struct {
+	What string `yaml:"what" json:"what"`
+	From string `yaml:"from" json:"from"`
+	To   string `yaml:"to" json:"to"`
 }
 
 // parameter is a value the administrator sets when the automation is enabled
@@ -74,6 +101,15 @@ type permission struct {
 
 var parameterTypes = []string{"string", "boolean", "number", "schedule", "app-list", "node-list"}
 
+// The proposed vocabulary of `requires` and `transfers`.
+var (
+	requirementKinds = []string{"app", "container", "service", "plugin"}
+	whenOffPolicies  = []string{"start", "keep-state", "fail"}
+	transferKinds    = []string{"file", "result"}
+)
+
+const maxRequires = 16
+
 var (
 	idRE     = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 	permRE   = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$`)
@@ -81,6 +117,11 @@ var (
 	paramRE  = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 	paramUse = regexp.MustCompile(`\{\{\s*param\.([a-z0-9_]+)\s*\}\}`)
 	anyTplRE = regexp.MustCompile(`\{\{[^}]*\}\}`)
+	// A node is named by its kind: any, one with Docker, one with a role.
+	onRE = regexp.MustCompile(`^(any|docker|role:[a-z][a-z0-9]*(-[a-z0-9]+)*)$`)
+	// The id of a container or a service, as the thing is named on the node.
+	thingRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,62}$`)
+	tplOnly = regexp.MustCompile(`^\{\{\s*param\.([a-z0-9_]+)\s*\}\}$`)
 )
 
 func parseManifest(r io.Reader) (manifest, error) {
@@ -176,6 +217,9 @@ func (m manifest) validate(raw string) error {
 			return fmt.Errorf("actions[%d].do %q must look like apps.update", i, a.Do)
 		}
 	}
+	if err := m.checkRequires(); err != nil {
+		return err
+	}
 	seen := map[string]bool{}
 	for _, p := range m.Permissions {
 		if !permRE.MatchString(p.ID) {
@@ -197,6 +241,106 @@ func (m manifest) validate(raw string) error {
 		}
 		if _, ok := m.Parameters[sub[1]]; !ok {
 			return fmt.Errorf("%s refers to a parameter that is not declared", tpl)
+		}
+	}
+	return nil
+}
+
+func oneOf(v string, list []string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+// checkRequires checks the proposed `requires` and `transfers`. What it refuses
+// is what the store could not show before an install, or what a core could not
+// act on without guessing: a node's address, a policy that does not exist, a
+// transfer between things that are not declared.
+func (m manifest) checkRequires() error {
+	if len(m.Requires) > maxRequires {
+		return fmt.Errorf("requires lists %d things, at most %d", len(m.Requires), maxRequires)
+	}
+	names := map[string]requirement{}
+	seen := map[string]bool{}
+	for i, r := range m.Requires {
+		at := fmt.Sprintf("requires[%d]", i)
+		if !oneOf(r.Kind, requirementKinds) {
+			return fmt.Errorf("%s.kind %q must be one of %s", at, r.Kind, strings.Join(requirementKinds, ", "))
+		}
+		// The id is the thing's own id, or a parameter that holds it (the apps
+		// the administrator chose).
+		if sub := tplOnly.FindStringSubmatch(r.ID); sub != nil {
+			p, ok := m.Parameters[sub[1]]
+			switch {
+			case !ok:
+				return fmt.Errorf("%s.id refers to a parameter that is not declared", at)
+			case r.Kind == "app" && p.Type != "app-list" && p.Type != "string":
+				return fmt.Errorf("%s.id: an app comes from a parameter of type app-list or string, not %s", at, p.Type)
+			case r.Kind != "app" && p.Type != "string":
+				return fmt.Errorf("%s.id: a %s comes from a parameter of type string, not %s", at, r.Kind, p.Type)
+			}
+		} else {
+			ok := false
+			switch r.Kind {
+			case "app", "plugin":
+				ok = len(r.ID) >= 2 && len(r.ID) <= 40 && idRE.MatchString(r.ID)
+			default:
+				ok = thingRE.MatchString(r.ID)
+			}
+			if !ok {
+				return fmt.Errorf("%s.id %q is not a valid %s id", at, r.ID, r.Kind)
+			}
+		}
+		if r.Kind == "plugin" {
+			// Plugins live on hubs only (Regulus#496): there is no node to start
+			// one on, and the core does not switch a plugin on by itself.
+			if r.On != "" {
+				return fmt.Errorf("%s: a plugin is on the hub, it has no node (remove on)", at)
+			}
+			if r.WhenOff != "" && r.WhenOff != "fail" {
+				return fmt.Errorf("%s.when-off: a plugin that is not installed or not enabled can only fail (%q)", at, r.WhenOff)
+			}
+		} else {
+			if r.On != "" && !onRE.MatchString(r.On) {
+				return fmt.Errorf("%s.on %q must be any, docker or role:<name>: a kind of node, never an address", at, r.On)
+			}
+			if r.WhenOff != "" && !oneOf(r.WhenOff, whenOffPolicies) {
+				return fmt.Errorf("%s.when-off %q must be one of %s", at, r.WhenOff, strings.Join(whenOffPolicies, ", "))
+			}
+		}
+		key := r.Kind + " " + r.ID + " " + r.On
+		if seen[key] {
+			return fmt.Errorf("%s repeats %s %s", at, r.Kind, r.ID)
+		}
+		seen[key] = true
+		if r.Name != "" {
+			if !paramRE.MatchString(r.Name) {
+				return fmt.Errorf("%s.name %q must be lower-case letters, digits and underscores", at, r.Name)
+			}
+			if _, dup := names[r.Name]; dup {
+				return fmt.Errorf("%s.name %q is used twice", at, r.Name)
+			}
+			names[r.Name] = r
+		}
+	}
+	for i, t := range m.Transfers {
+		at := fmt.Sprintf("transfers[%d]", i)
+		if !oneOf(t.What, transferKinds) {
+			return fmt.Errorf("%s.what %q must be one of %s", at, t.What, strings.Join(transferKinds, ", "))
+		}
+		from, okFrom := names[t.From]
+		to, okTo := names[t.To]
+		if !okFrom || !okTo {
+			return fmt.Errorf("%s: from and to must be the name of a requirement (give it a name: in requires)", at)
+		}
+		if t.From == t.To {
+			return fmt.Errorf("%s moves something from %s to itself", at, t.From)
+		}
+		if from.Kind == "plugin" || to.Kind == "plugin" {
+			return fmt.Errorf("%s: a plugin is on the hub, nothing is moved to or from it", at)
 		}
 	}
 	return nil

@@ -14,9 +14,24 @@ On the schedule in `window` (default: Sundays at 04:00, the hub's time zone), fo
 
 It never applies a new digest of an unchanged version (an image that changes under the same tag is a notice, not an install), never moves an app to a less stable channel, and never retries a failed update in a loop.
 
+An app that is **stopped** when its turn comes is **started for the update, checked, and stopped again** (`when-off: keep-state`, the model of Stellatinus/Regulus#803): the automation never leaves running what the administrator had stopped, and a stopped app is still brought up to date. An app on **another server** is updated there; the manifest never names a server.
+
 ## What it asks for
 
-The permission `apps.update`, shown to the administrator when it is installed. It sets two parameters: `apps` (which apps) and `window` (when).
+- The permission `apps.update`, shown to the administrator when it is installed.
+- The **requirement** `app` for each app in `apps`, with the policy `keep-state` (proposed key `requires`, see [`docs/manifest.md`](../../docs/manifest.md)).
+- Two parameters set when it is enabled: `apps` (which apps) and `window` (when).
+
+## What the manifest cannot say
+
+These are the behaviours of the engine that runs the `apps.update` action, **requirements for Regulus** (Stellatinus/Regulus#587), and the `[Test]` issue written when the engine exists must check each:
+
+- apply a **newer manifest version** only; a new digest of the same version is a notice, never an install;
+- never move an app to a **less stable channel**;
+- never apply an update that asks for a **new permission or resource**: it is a notice;
+- **roll back** when the app is not healthy within its check period, and restore the state it was in (a stopped app is stopped again, also after a rollback);
+- **no retry loop**: a failed update waits for the next window;
+- when one app fails, the others of the same run still go on.
 
 ## How to try it
 

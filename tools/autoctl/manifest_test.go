@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -138,5 +139,74 @@ func TestChangelogSection(t *testing.T) {
 	}
 	if _, err := changelogSection(filepath.Join(dir, "none.md"), "1.0.0"); err == nil {
 		t.Error("a missing CHANGELOG was accepted")
+	}
+}
+
+// withRequires is the example automation with the proposed `requires` and
+// `transfers` keys added, as the app-auto-update and the file-moving examples
+// of Stellatinus/Regulus#803 would write them.
+func withRequires(extra string) string {
+	return strings.Replace(goodManifest, "actions:\n", extra+"actions:\n", 1)
+}
+
+func TestRequiresAndTransfers(t *testing.T) {
+	good := withRequires(`requires:
+  - kind: app
+    id: "{{ param.apps }}"
+    when-off: keep-state
+  - name: source
+    kind: app
+    id: downloader
+    on: docker
+    when-off: start
+  - name: sink
+    kind: container
+    id: indexer
+    on: role:storage
+  - kind: plugin
+    id: disks
+transfers:
+  - what: file
+    from: source
+    to: sink
+`)
+	m, err := parseManifest(strings.NewReader(good))
+	if err != nil {
+		t.Fatalf("a good requires block is refused: %v", err)
+	}
+	if len(m.Requires) != 4 || len(m.Transfers) != 1 || m.Requires[0].WhenOff != "keep-state" {
+		t.Fatalf("%+v", m)
+	}
+	one := func(r string) string { return withRequires("requires:\n" + r) }
+	for name, c := range map[string]struct{ src, want string }{
+		"unknown kind":     {one("  - kind: node\n    id: abc\n"), "kind"},
+		"bad app id":       {one("  - kind: app\n    id: Ntfy\n"), "not a valid app id"},
+		"address as node":  {one("  - kind: app\n    id: ntfy\n    on: 192.168.1.20\n"), "never an address"},
+		"host name":        {one("  - kind: app\n    id: ntfy\n    on: server1.lan\n"), "never an address"},
+		"unknown policy":   {one("  - kind: app\n    id: ntfy\n    when-off: restart\n"), "when-off"},
+		"plugin on a node": {one("  - kind: plugin\n    id: disks\n    on: docker\n"), "no node"},
+		"plugin started":   {one("  - kind: plugin\n    id: disks\n    when-off: start\n"), "can only fail"},
+		"undeclared param": {one("  - kind: app\n    id: \"{{ param.nothing }}\"\n"), "not declared"},
+		"app from window":  {one("  - kind: app\n    id: \"{{ param.window }}\"\n"), "app-list or string"},
+		"duplicate":        {one("  - kind: app\n    id: ntfy\n  - kind: app\n    id: ntfy\n"), "repeats"},
+		"bad name":         {one("  - name: Src\n    kind: app\n    id: ntfy\n"), "lower-case"},
+		"name twice":       {one("  - name: a\n    kind: app\n    id: ntfy\n  - name: a\n    kind: app\n    id: other\n"), "used twice"},
+		"transfer no name": {one("  - kind: app\n    id: ntfy\ntransfers:\n  - what: file\n    from: a\n    to: b\n"), "name of a requirement"},
+		"transfer kind":    {one("  - name: a\n    kind: app\n    id: ntfy\n  - name: b\n    kind: app\n    id: other\ntransfers:\n  - what: database\n    from: a\n    to: b\n"), "what"},
+		"transfer itself":  {one("  - name: a\n    kind: app\n    id: ntfy\ntransfers:\n  - what: file\n    from: a\n    to: a\n"), "to itself"},
+		"transfer plugin":  {one("  - name: a\n    kind: app\n    id: ntfy\n  - name: p\n    kind: plugin\n    id: disks\ntransfers:\n  - what: file\n    from: a\n    to: p\n"), "plugin"},
+		"unknown key":      {one("  - kind: app\n    id: ntfy\n    address: 10.0.0.1\n"), "address"},
+	} {
+		if _, err := parseManifest(strings.NewReader(c.src)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want an error with %q", name, err, c.want)
+		}
+	}
+	var many strings.Builder
+	many.WriteString("requires:\n")
+	for i := 0; i < maxRequires+1; i++ {
+		fmt.Fprintf(&many, "  - kind: app\n    id: app-%c\n", 'a'+i)
+	}
+	if _, err := parseManifest(strings.NewReader(withRequires(many.String()))); err == nil || !strings.Contains(err.Error(), "at most") {
+		t.Errorf("too many requirements: %v", err)
 	}
 }

@@ -6,10 +6,19 @@ Each entry: **what was decided, why, and what follows from it.** Newest at the e
 **Decision:** automatic updates of apps are this automation, not code in the apps manager. It is installed when automatic updates are first turned on for any app, after a warning to the administrator. **Why:** one visible, removable mechanism for what runs by itself. **Consequence:** Regulus needs to install an automation from the store as a side effect of an Apps setting (Stellatinus/Regulus issue "Apps: turn automatic updates on, and install app-auto-update after a warning"); until then there is nothing to install.
 
 ### Its two parameters are the whole configuration (2026-11-29, proposed)
-**Decision:** `apps` (an app list) and `window` (a cron expression) are the only settings; the Apps page writes them and the per-app `automatic` mode of `docs/apps.md` is "the app is in `apps`". **Why:** one source of truth; see Regulus-Apps' `docs/decisions.md`. **Open:** one window for all apps, or one per app (this manifest has one; a per-app window is a list of pairs and a different parameter type).
+**Decision:** `apps` (an app list) and `window` (a cron expression) are the only settings; the Apps page writes them and the per-app `automatic` mode of `docs/apps.md` is "the app is in `apps`". **Why:** one source of truth; see Regulus-Apps' `docs/decisions.md`. **Open:** *(closed below, 2026-12-08)*.
 
 ### What it never does (2026-11-29, proposed)
 **Decision:** no new digest of the same version, no less stable channel, no update that asks for a new permission or resource, no retry loop. **Why:** the rules of `docs/apps.md` ("a new digest of an old tag is a notice, not an install") and the principle that an update must not widen what an app may do without an administrator. **Consequence:** these are behaviours of the engine that runs the `apps.update` action, not of the manifest: the manifest cannot express them, so Regulus must implement them and the verification list must test them.
 
 ### The action and permission names are placeholders (2026-11-29)
 **Decision:** `apps.update` is a name chosen here so the manifest has one. **Why:** Regulus has not defined the actions an automation can call. **Consequence:** it changes when Regulus designs them (#476); this is the only place that names it.
+
+### One window for all apps (2026-12-08, proposed)
+**Decision:** one `window` for every app in `apps`. **Why:** the Apps page as written in Stellatinus/Regulus#587 has "an automatic-update switch per app and **one window**"; a window per app is a list of pairs, a different parameter type the format does not have, and a reason to need the designer (#476) first. **Consequence:** a person who wants an app updated at another hour cannot, for now; if that is wanted it is a new parameter type and a new version of this automation. Closes the open point of the first draft.
+
+### A stopped app is started for the update and put back (2026-12-08, proposed)
+**Decision:** the `requires` of this automation names the chosen apps with `when-off: keep-state`. **Why:** Stellatinus/Regulus#803 (2026-12-06) says an automation that starts or restarts apps while updating is a case of its model, and the rollback of `docs/apps.md` needs the app running to judge whether it is healthy; the other policies are worse here: `start` would leave running an app the administrator stopped, and `fail` would never update a stopped app. **Consequence:** the manifest declares it; the core does the start and the restore (a restart of the hub in the middle must not leave the app running; that is #803's to design). If #803 chooses other names or another default, this entry changes.
+
+### The behaviours the manifest cannot say are listed in the README (2026-12-08)
+**Decision:** the README has a section "What the manifest cannot say" with each rule the engine must implement. **Why:** so the `[Test]` issue and Regulus#587 have one list to check; nothing here enforces them. **Consequence:** a rule that is not in that list is not a requirement.
