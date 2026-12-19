@@ -1,0 +1,63 @@
+# DRAFT, and the format is provisional: see tools/autoctl/manifest.go. Nothing
+# here is read by Regulus yet (Stellatinus/Regulus#476). `requires` is a
+# PROPOSED key (Stellatinus/Regulus#803, Regulus-Automations#6): this automation
+# targets nodes with Docker and fails if the Docker service is stopped.
+# The action and permission names are placeholders until Regulus defines them.
+id: docker-image-prune
+version: 0.1.0-alpha.1
+title:
+  en: Prune unused Docker images
+  it: Pulizia immagini Docker inutilizzate
+description:
+  en: Removes unused Docker images on a schedule on Docker nodes, keeping images needed by installed apps and rollbacks. Never touches volumes or containers.
+  it: Rimuove le immagini Docker inutilizzate in modo pianificato sui nodi Docker, mantenendo quelle necessarie alle app installate e ai rollback. Non tocca mai volumi o container.
+regulus: ">=0.5.0"
+parameters:
+  schedule:
+    type: schedule
+    default: "0 3 * * 0"
+    description:
+      en: "When unused images are pruned (default: Sundays at 03:00)."
+      it: "Quando rimuovere le immagini inutilizzate (predefinito: la domenica alle 03:00)."
+  nodes:
+    type: node-list
+    description:
+      en: Nodes with Docker to prune (none chosen means every node with Docker).
+      it: Nodi con Docker su cui eseguire la pulizia (nessuno scelto significa tutti i nodi con Docker).
+  keep_days:
+    type: number
+    default: 7
+    description:
+      en: Do not remove an image younger than this many days (default 7).
+      it: Non rimuovere immagini più recenti di questo numero di giorni (predefinito 7).
+  keep_previous:
+    type: boolean
+    default: true
+    description:
+      en: Keep the previous image version of each installed app so rollbacks still work (default true).
+      it: Mantieni la versione precedente dell'immagine di ogni app installata per i rollback (predefinito sì).
+  dry_run:
+    type: boolean
+    default: true
+    description:
+      en: Only report what would be removed and how much space would be freed, without deleting images (default true until confirmed).
+      it: Segnala soltanto cosa verrebbe rimosso e quanto spazio verrebbe liberato, senza eliminare immagini (predefinito sì fino a conferma).
+requires:
+  - kind: service
+    id: docker
+    on: docker
+    when-off: fail
+trigger:
+  schedule: "{{ param.schedule }}"
+actions:
+  - do: docker.prune-images
+    with:
+      nodes: "{{ param.nodes }}"
+      keep_days: "{{ param.keep_days }}"
+      keep_previous: "{{ param.keep_previous }}"
+      dry_run: "{{ param.dry_run }}"
+permissions:
+  - id: docker.prune-images
+    description:
+      en: Remove unused Docker images on the chosen Docker nodes, never volumes or containers, and report the space freed.
+      it: Rimuovere le immagini Docker inutilizzate sui nodi Docker scelti, mai volumi o container, e segnalare lo spazio liberato.
