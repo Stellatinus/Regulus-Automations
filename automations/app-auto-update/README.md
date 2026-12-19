@@ -8,9 +8,10 @@ It is the automation behind "update my apps automatically" in Regulus-Apps. **It
 
 On the schedule in `window` (default: Sundays at 04:00, the hub's time zone), for each app in `apps`:
 
-1. looks for a **newer manifest version in the catalog** of the app's channel;
-2. if there is one and it asks for **no new permission or resource**, applies it, with the rollback of `docs/apps.md` (the old definition is restored if the app is not healthy within its check period);
-3. otherwise leaves the app as it is and raises a **notice**.
+1. checks whether the app requires confirmation before updating (the effective per-app setting: the catalog's default, changeable per app by the administrator on the Apps page); if so, **skips the app entirely** (not updated, not retried, not half-updated) and records which apps were skipped and why;
+2. looks for a **newer manifest version in the catalog** of the app's channel;
+3. if there is one and it asks for **no new permission or resource**, applies it, with the rollback of `docs/apps.md` (the old definition is restored if the app is not healthy within its check period);
+4. otherwise leaves the app as it is and raises a **notice**.
 
 It never applies a new digest of an unchanged version (an image that changes under the same tag is a notice, not an install), never moves an app to a less stable channel, and never retries a failed update in a loop.
 
@@ -26,6 +27,7 @@ An app that is **stopped** when its turn comes is **started for the update, chec
 
 These are the behaviours of the engine that runs the `apps.update` action, **requirements for Regulus** (Stellatinus/Regulus#587), and the `[Test]` issue written when the engine exists must check each:
 
+- **skip apps that require confirmation before updating**: read the effective per-app setting (store default, changeable by the administrator on the Apps page), skip the app completely (not updated, not retried, not half-updated), and record in the run which apps were skipped and why (to be tested with one such app and one normal app in the same window when the engine exists);
 - apply a **newer manifest version** only; a new digest of the same version is a notice, never an install;
 - never move an app to a **less stable channel**;
 - never apply an update that asks for a **new permission or resource**: it is a notice;
