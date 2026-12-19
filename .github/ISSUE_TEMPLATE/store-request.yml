@@ -1,0 +1,55 @@
+name: Store request
+description: Ask for an automation to be added to the Regulus Store
+title: "[Store request] "
+labels: ["store-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A request is **only a request**: nothing is published from it. A maintainer reads it, writes or reviews a draft manifest and opens a pull request.
+
+        Requests made from Regulus (the Store search assistant, or "Request to add it to the Store") open this repository's new-issue page with the title and the text already filled in; this form is for the same request written by hand.
+
+        **Do not paste anything private**: passwords, tokens, keys, addresses of your own machines, node names.
+  - type: input
+    id: name
+    attributes:
+      label: Name
+      description: The automation's name, as a short id (lower-case letters, digits and single hyphens, starting with a letter).
+      placeholder: docker-image-prune
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What it is for
+      description: What the automation should do, when it should run (schedule or event), and what it acts on. One or two sentences, in English.
+    validations:
+      required: true
+  - type: textarea
+    id: capabilities
+    attributes:
+      label: What it must be allowed to do
+      description: The capabilities, permissions, and resources (apps, nodes, plugins) it would need.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why nothing in the catalogue fits
+      description: What you looked for in the Store and what is missing.
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: Machine-readable (optional)
+      description: The JSON block Regulus produces (`regulus_store_request`), if you have it.
+      render: json
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you send
+      options:
+        - label: Nothing in this request is a password, a token, a key or the address of one of my own machines.
+          required: true
