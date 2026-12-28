@@ -107,9 +107,10 @@ jobs:
         run: |
           set -eu
           (cd tools/autoctl && go build -o "$RUNNER_TEMP/autoctl" .)
+          sh scripts/build-regulus.sh "$RUNNER_TEMP/regulus"
           dirs=$(printf '%s' "$APPS" | jq -r '.[] | "automations/" + .')
           # shellcheck disable=SC2086
-          "$RUNNER_TEMP/autoctl" check $dirs
+          REGULUS_BIN="$RUNNER_TEMP/regulus" "$RUNNER_TEMP/autoctl" check $dirs
           sh scripts/check-automation-list.sh
       - name: Pack each automation (what a release would upload)
         env:
