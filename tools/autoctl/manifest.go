@@ -366,6 +366,9 @@ func checkAutomation(dir, release string) []string {
 		add("%v", err)
 		return problems
 	}
+	if bin := regulusBinFromEnv(); bin != "" {
+		problems = append(problems, regulusAutomationValidate(bin, dir)...)
+	}
 	if m.ID != filepath.Base(filepath.Clean(dir)) {
 		add("the directory is not named after the id %q", m.ID)
 	}
