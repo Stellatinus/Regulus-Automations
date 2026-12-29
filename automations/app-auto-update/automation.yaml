@@ -24,6 +24,12 @@ parameters:
     description:
       en: "When updates may be applied (default: Sundays at 04:00)."
       it: "Quando si possono applicare gli aggiornamenti (predefinito: la domenica alle 04:00)."
+  min_channel:
+    type: string
+    default: "stable"
+    description:
+      en: "Minimum stability channel to install automatically (alpha, beta, or stable; default: stable)."
+      it: "Canale di stabilità minimo da installare automaticamente (alpha, beta o stable; predefinito: stable)."
 requires:
   - kind: app
     id: "{{ param.apps }}"
@@ -34,6 +40,7 @@ actions:
   - do: apps.update
     with:
       apps: "{{ param.apps }}"
+      min_channel: "{{ param.min_channel }}"
 permissions:
   - id: apps.update
     description:

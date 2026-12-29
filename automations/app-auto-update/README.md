@@ -21,7 +21,7 @@ An app that is **stopped** when its turn comes is **started for the update, chec
 
 - The permission `apps.update`, shown to the administrator when it is installed.
 - The **requirement** `app` for each app in `apps`, with the policy `keep-state` (proposed key `requires`, see [`docs/manifest.md`](../../docs/manifest.md)).
-- Two parameters set when it is enabled: `apps` (which apps) and `window` (when).
+- Three parameters set when it is enabled: `apps` (which apps), `window` (when), and `min_channel` (`alpha`, `beta`, or `stable`; default `stable`).
 
 ## What the manifest cannot say
 
